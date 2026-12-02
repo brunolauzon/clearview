@@ -28,6 +28,8 @@ import { LinkProber } from './sources/links';
 import { fetchQuotes } from './sources/quotes';
 import { WeatherSource } from './sources/weather';
 import { DelugeSource } from './sources/deluge';
+import { TransmissionSource } from './sources/transmission';
+import { collectTorrents, type TorrentClient } from './sources/torrents';
 import { UnifiSource } from './sources/unifi';
 import { ProtectSource } from './sources/protect';
 import {
@@ -76,6 +78,10 @@ const weather = new WeatherSource();
 const unifi = cfg.unifi ? new UnifiSource(cfg.unifi) : null;
 const protect = cfg.unifi && cfg.protect ? new ProtectSource(cfg.unifi) : null;
 const deluge = cfg.deluge ? new DelugeSource(cfg.deluge) : null;
+const transmission = cfg.transmission ? new TransmissionSource(cfg.transmission) : null;
+const torrentClients: TorrentClient[] = [];
+if (deluge) torrentClients.push(deluge);
+if (transmission) torrentClients.push(transmission);
 
 /** The links topic has no source until at least one link is configured. */
 function linksSource(): (() => Promise<LinkInfo[]>) | null {
@@ -122,7 +128,12 @@ const topics = {
   ),
   unifi: new Topic<UnifiData>('unifi', hub, 15_000, cfg.demo ? async () => demoUnifi() : unifi ? () => unifi.collect() : null),
   protect: new Topic<ProtectData>('protect', hub, 5_000, cfg.demo ? async () => demoProtect() : protect ? () => protect.collect() : null),
-  torrents: new Topic<TorrentData>('torrents', hub, 10_000, cfg.demo ? async () => demoTorrents() : deluge ? () => deluge.collect() : null),
+  torrents: new Topic<TorrentData>(
+    'torrents',
+    hub,
+    10_000,
+    cfg.demo ? async () => demoTorrents() : torrentClients.length > 0 ? () => collectTorrents(torrentClients) : null,
+  ),
   links: new Topic<LinkInfo[]>('links', hub, 30_000, linksSource()),
   weather: new Topic<WeatherData>('weather', hub, 600_000, weatherSource()),
   quotes: new Topic<Quote[]>('quotes', hub, 60_000, quotesSource()),
@@ -206,6 +217,7 @@ app.log.info(
     unifi: Boolean(cfg.unifi),
     protect: Boolean(protect),
     deluge: Boolean(cfg.deluge),
+    transmission: Boolean(cfg.transmission),
     links: cfg.links.length,
     hostIp: cfg.hostIp ?? '(browser hostname)',
     config: store.state().writable ? cfg.configPath : `${cfg.configPath} (read-only)`,

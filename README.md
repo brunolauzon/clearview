@@ -20,7 +20,7 @@
 - **Host stats**: CPU, memory and disk usage in the header, with every disk, cache and pool on its own view
 - **Network**: UniFi WAN throughput, clients, devices and gateway load
 - **Cameras**: UniFi Protect cameras online and the latest person, vehicle or doorbell event
-- **Torrents**: Deluge speeds and active downloads, shown while no alerts are firing
+- **Torrents**: Deluge and Transmission speeds and active downloads, shown while no alerts are firing
 - **Alerts**: firing alerts from Grafana
 - **Plex**: live streams, transcodes, bandwidth, recently added media, libraries, history and top stats (through Tautulli)
 - **Links**: other devices on your network, with an up/down dot, in the header of every page along with your letter shortcuts
@@ -66,7 +66,7 @@ Then on the server, pick one:
 
   Then Docker, Add Container, choose **my-clearview** from the template list.
 
-Fill in the server name and, if you want them, the Tautulli, Grafana, UniFi and Deluge fields. The Docker socket and `/mnt` mounts are already set. Apply, then open the WebUI from the container's menu.
+Fill in the server name and, if you want them, the Tautulli, Grafana, UniFi, Deluge and Transmission fields. The Docker socket and `/mnt` mounts are already set. Apply, then open the WebUI from the container's menu.
 
 Release tags (`git tag v0.1.0 && git push --tags`) also publish `:0.1.0` and `:0.1`. Building on your Mac gives an arm64 image that will not run on an x86 server, so let the workflow build it, or use `docker buildx build --platform linux/amd64`.
 
@@ -119,11 +119,11 @@ If you edit the file by hand, clearview notices within a few seconds. If you sav
 
 Editing needs the config folder mounted read-write. If it is not writable the view is read-only and says why. If the folder is not a mounted volume at all, edits work but are lost when the container is recreated, and the view warns you. Set `CONFIG_READONLY=1` to turn editing off completely.
 
-## Network (UniFi) and torrents (Deluge)
+## Network (UniFi) and torrents (Deluge, Transmission)
 
 The home page has three boxes: **network** (with your cameras, if you run Protect), **alerts** (or **torrents**), and **plex**. Host CPU, memory and the most important disks are in the header. The plex box shows what is playing and, in the room that is left, the media added most recently; the plex view (`3`) lists the last ten additions.
 
-While nothing is firing, the middle box shows your torrents (demo data):
+While nothing is firing, the middle box shows your torrents (demo data). It replaces the alerts box only then, or when Grafana is not configured; if Grafana cannot be reached, the alerts box stays and shows the error.
 
 <p align="center">
   <img src="docs/screenshot-torrents.png" alt="The network, torrents and Plex boxes: WAN speed, clients, devices and cameras; download speed and active torrents with progress bars; current Plex streams and the latest addition" width="800">
@@ -155,9 +155,20 @@ It reads Protect's Integration API and follows its live event feed, and it only 
 
 ### Deluge
 
-Set `DELUGE_URL` (the web UI, for example `http://192.168.1.10:8112`) and `DELUGE_PASSWORD`. The box shows download and upload speed, free space, torrent counts by state and up to three active downloads. Tested with Deluge 2.2.0.
+Set `DELUGE_URL` (the web UI, for example `http://192.168.1.10:8112`) and `DELUGE_PASSWORD`. The box shows download and upload speed, free space, torrent counts by state and up to three active downloads. Tested with Deluge 2.2.0. Clearview only reads from Deluge, except that it connects the web UI to its daemon if it is disconnected and there is exactly one.
 
-The torrents box replaces the alerts box only while nothing is firing (or Grafana is not configured). If Grafana cannot be reached, the alerts box stays and shows the error. Clearview only reads from Deluge, except that it connects the web UI to its daemon if it is disconnected and there is exactly one.
+### Transmission
+
+Set `TRANSMISSION_URL` (its web UI, for example `http://192.168.1.10:9091`; the address with `/transmission/web` on the end works too). If Transmission asks for a login, also set `TRANSMISSION_USER` and `TRANSMISSION_PASSWORD`. The box shows the same things as for Deluge: download and upload speed, free space where downloads go, torrent counts by state and up to three active downloads.
+
+- A stopped torrent counts as paused. One that cannot run because of a problem on the server, such as a full disk, counts as an error. Complaints from a tracker are not counted.
+- If Transmission refuses clearview, the box says why: add the clearview server to `rpc-whitelist` in Transmission's settings, or put an IP address in the URL, or add the name to `rpc-host-whitelist`.
+- Transmission has no read-only login, and the login travels as plain HTTP unless the address starts with `https`. Keep it on your own network.
+- It speaks Transmission's classic RPC, which every version accepts, and it only reads. It has been tried against a stand-in that follows Transmission's documentation, not yet against a real Transmission: please open an issue if the numbers look wrong.
+
+### Using both
+
+Set both and the box adds them up: speeds, counts and free space (the smaller of the two), with the busiest downloads of either listed. The box title names the clients, for example `torrents(deluge + transmission)`. If one cannot be reached, the box shows the other's numbers with the error above them.
 
 ## Themes and colours
 
@@ -258,6 +269,8 @@ The numbers refresh every 5 seconds while a browser tab is open, using one light
 | `UNIFI_SITE`, `UNIFI_INSECURE` | unset | Site name; `1` accepts a self-signed certificate |
 | `UNIFI_PROTECT` | on | `0` leaves out Protect cameras and events |
 | `DELUGE_URL`, `DELUGE_PASSWORD` | unset | Enables torrent stats (Deluge web UI) |
+| `TRANSMISSION_URL` | unset | Enables torrent stats (Transmission), alone or beside Deluge |
+| `TRANSMISSION_USER`, `TRANSMISSION_PASSWORD` | unset | Only if Transmission asks for a login |
 | `CLEARVIEW_DEMO` | unset | `1` serves fake data for trying the UI |
 | `CLEARVIEW_DEMO_ALERTS` | `1` | In demo mode, `0` shows a dashboard with nothing firing |
 
@@ -318,8 +331,8 @@ Layout: `shared/` API types and colour themes, `server/src/sources/` one file pe
 - Clearview has no login. Keep it on your LAN, or put it behind your reverse proxy's auth. Anyone who can open it can also change its settings (links, categories, hidden containers) unless you set `CONFIG_READONLY=1`. Writes are refused unless they come from the page itself, so another website cannot change them through your browser.
 - With Protect, anyone who can open the dashboard sees your camera names and when each one detected something. Set `UNIFI_PROTECT=0` if that is more than you want to show.
 - Mounting `docker.sock` read-only does not make the Docker API read-only: anything that can reach the socket can control Docker. Clearview only lists and inspects containers and reads their usage statistics. To remove that exposure, run [`tecnativa/docker-socket-proxy`](https://github.com/Tecnativa/docker-socket-proxy) with only `CONTAINERS=1` (and `EVENTS=1`) enabled, and set `DOCKER_HOST=tcp://socket-proxy:2375` instead of mounting the socket.
-- API keys, tokens and passwords (Tautulli, Grafana, UniFi, Deluge) stay on the server. They are never sent to the browser or included in error messages.
-- Clearview only reads from those services (apart from connecting an idle Deluge web UI to its daemon), but the UniFi key and Deluge password can do more than read. Give clearview its own UniFi key so you can revoke it on its own.
+- API keys, tokens and passwords (Tautulli, Grafana, UniFi, Deluge, Transmission) stay on the server. They are never sent to the browser or included in error messages.
+- Clearview only reads from those services (apart from connecting an idle Deluge web UI to its daemon), but the UniFi key, the Deluge password and the Transmission login can do more than read. Give clearview its own UniFi key so you can revoke it on its own.
 
 ## Not built yet
 

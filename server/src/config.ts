@@ -284,6 +284,8 @@ export interface AppConfig {
   /** read cameras and events from UniFi Protect on the same console (on unless UNIFI_PROTECT=0) */
   protect: boolean;
   deluge: { url: string; password: string } | null;
+  /** Transmission's RPC; the login is only needed when it has one set */
+  transmission: { url: string; user: string | null; password: string | null } | null;
   links: LinkConfig[];
   /** categories in display order */
   groups: GroupRule[];
@@ -337,6 +339,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const unifiKey = clean(env.UNIFI_API_KEY);
   const delugeUrl = clean(env.DELUGE_URL);
   const delugePassword = clean(env.DELUGE_PASSWORD);
+  const transmissionUrl = clean(env.TRANSMISSION_URL);
   const flag = (v: string | undefined) => v === '1' || v === 'true';
 
   const cfg: AppConfig = {
@@ -376,6 +379,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         : null,
     protect: env.UNIFI_PROTECT !== '0' && env.UNIFI_PROTECT !== 'false',
     deluge: delugeUrl && delugePassword ? { url: stripSlash(delugeUrl), password: delugePassword } : null,
+    transmission: transmissionUrl
+      ? { url: stripSlash(transmissionUrl), user: clean(env.TRANSMISSION_USER), password: clean(env.TRANSMISSION_PASSWORD) }
+      : null,
     links: [],
     groups: [],
     hide: [],

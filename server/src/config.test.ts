@@ -48,6 +48,14 @@ describe('loadConfig', () => {
     expect(cfg.tautulli).toEqual({ url: 'http://t:8181', apiKey: 'k', publicUrl: null });
   });
 
+  it('needs only a URL for Transmission, with an optional login, and trims trailing slashes', () => {
+    const missing = path.join(dir, 'none.yaml');
+    expect(loadConfig({ CONFIG_PATH: missing }).transmission).toBeNull();
+    expect(loadConfig({ CONFIG_PATH: missing, TRANSMISSION_URL: 'http://nas:9091/' }).transmission).toEqual({ url: 'http://nas:9091', user: null, password: null });
+    const withLogin = loadConfig({ CONFIG_PATH: missing, TRANSMISSION_URL: 'http://nas:9091', TRANSMISSION_USER: ' lab ', TRANSMISSION_PASSWORD: 'pw' });
+    expect(withLogin.transmission).toEqual({ url: 'http://nas:9091', user: 'lab', password: 'pw' });
+  });
+
   it('allows Grafana without a token and reads the public URL', () => {
     const cfg = loadConfig({ CONFIG_PATH: path.join(dir, 'none.yaml'), GRAFANA_URL: 'http://g:3000', GRAFANA_PUBLIC_URL: 'http://192.168.1.10:3000/' });
     expect(cfg.grafana).toEqual({ url: 'http://g:3000', token: null, publicUrl: 'http://192.168.1.10:3000' });

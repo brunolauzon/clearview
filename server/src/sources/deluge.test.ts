@@ -23,7 +23,7 @@ describe('mapUpdate', () => {
     expect(out.active.map((t) => t.name)).toEqual(['fast', 'slow']);
     expect(out.active[0]).toMatchObject({ progressPct: 100, etaSec: null }); // clamped; -1 means no estimate
     expect(out.active[1]).toMatchObject({ progressPct: 10, etaSec: 600 });
-    expect(out).toMatchObject({ downloadBytesPerSec: 1009, uploadBytesPerSec: 55, freeBytes: 5000 });
+    expect(out).toMatchObject({ downloadBytesPerSec: 1009, uploadBytesPerSec: 55, freeBytes: 5000, clients: ['deluge'] });
   });
 
   it('shows at most five active torrents and copes with an empty client', () => {

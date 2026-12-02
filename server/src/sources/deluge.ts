@@ -1,6 +1,7 @@
 import type { ActiveTorrent, TorrentData } from '@clearview/shared';
 import type { AppConfig } from '../config';
 import { clamp, round1 } from '../util';
+import type { TorrentClient } from './torrents';
 
 // Deluge 2.x web UI, JSON-RPC on /json. Only the web password is needed. The one change this ever
 // makes is connecting the web UI to its daemon when it is disconnected and there is exactly one.
@@ -79,10 +80,12 @@ export function mapUpdate(raw: RawUpdate): TorrentData {
     freeBytes: typeof free === 'number' && free >= 0 ? free : null,
     counts,
     active,
+    clients: ['deluge'],
   };
 }
 
-export class DelugeSource {
+export class DelugeSource implements TorrentClient {
+  readonly name = 'deluge';
   private cookie: string | null = null;
   private id = 0;
 

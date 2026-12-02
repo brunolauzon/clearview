@@ -375,6 +375,7 @@ export function demoTorrents(): TorrentData {
       { name: 'ubuntu-26.04-desktop-amd64.iso', progressPct: Math.min(99, 42 + t / 20), downloadBytesPerSec: 11_200_000, etaSec: 330, sizeBytes: gb(5.8) },
       { name: 'debian-13.2.0-amd64-DVD-1.iso', progressPct: Math.min(99, 71 + t / 35), downloadBytesPerSec: 3_300_000, etaSec: 905, sizeBytes: gb(4.4) },
     ],
+    clients: ['deluge'],
   };
 }
 

@@ -231,15 +231,20 @@ function TorrentPanel({ snap, alertsClear }: { snap: Snapshot<TorrentData> | nul
     snap,
     'torrents',
     <>
-      deluge not configured. set <code>DELUGE_URL</code> and <code>DELUGE_PASSWORD</code>.
+      no torrent client configured. set <code>DELUGE_URL</code> and <code>DELUGE_PASSWORD</code>, or <code>TRANSMISSION_URL</code>.
     </>,
   );
   const d = snap?.data;
   return (
-    <Box title="torrents" count={d?.counts.total} className="panel">
+    <Box title="torrents" hint={d?.clients.join(' + ')} count={d?.counts.total} className="panel">
       {alertsClear && <div className="line c-ok">{GLYPH.check} no alerts</div>}
       {note}
       <Stale snap={snap} />
+      {d?.failed?.map((f) => (
+        <div key={f.client} className="line c-err">
+          {GLYPH.warn} {f.error}
+        </div>
+      ))}
       {d && (
         <>
           <div className="line wraps">

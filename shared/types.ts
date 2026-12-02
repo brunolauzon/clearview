@@ -308,6 +308,10 @@ export interface TorrentData {
   counts: { total: number; downloading: number; seeding: number; paused: number; queued: number; checking: number; error: number };
   /** the downloading torrents, fastest first */
   active: ActiveTorrent[];
+  /** which clients these figures come from, e.g. ["deluge", "transmission"] */
+  clients: string[];
+  /** clients that could not be read this time, when others could */
+  failed?: { client: string; error: string }[];
 }
 
 // ---------- editable config (clearview.yaml) ----------
